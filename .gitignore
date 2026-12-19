@@ -57,4 +57,7 @@ xtools/xgenwiki
 xtools/xexpfit
 xtools/xlinfit
 testing/xsqmltest
-
+out.csv
+testing/out.csv
+xtools/xpolyfit
+xtools/xpolyfit-xt
