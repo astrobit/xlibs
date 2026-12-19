@@ -4,6 +4,14 @@
 
 void PolynomialFit(const xvector &i_vX, const xvector &i_vY, const xvector &i_vWeights, unsigned int i_uiDegree, xpolynomial & o_polyFit, xsquare_matrix &o_cCovariance_Matrix)
 {
+    double dSmin;
+    PolynomialFit(i_vX, i_vY, i_vWeights, i_uiDegree, o_polyFit, o_cCovariance_Matrix, dSmin);
+}
+
+bool PolynomialFit(const xvector &i_vX, const xvector &i_vY, const xvector &i_vWeights, unsigned int i_uiDegree, xpolynomial & o_polyFit, xsquare_matrix &o_cCovariance_Matrix, double & o_dSmin)
+{
+    bool bSuccess = false;
+    o_dSmin = -1;
 	if (i_vX.Get_Size() == i_vY.Get_Size() && i_vX.Get_Size() == i_vWeights.Get_Size() && i_uiDegree >= 1 && i_vX.Get_Size() >= (i_uiDegree + 1))
 	{
 		unsigned int uiMatrix_Size = i_uiDegree + 1;
@@ -21,6 +29,7 @@ void PolynomialFit(const xvector &i_vX, const xvector &i_vY, const xvector &i_vW
 		vWX = i_vWeights;
 		vWY = i_vWeights;
 		vWY.Vector_Multiply(i_vY);
+
 
 		for (unsigned int uiI = 0; uiI < uiMatrix_Size; uiI++)
 		{
@@ -43,15 +52,108 @@ void PolynomialFit(const xvector &i_vX, const xvector &i_vY, const xvector &i_vW
 		vParameters = o_cCovariance_Matrix * vY;
 		for (unsigned int uiI = 0; uiI < i_uiDegree; uiI++)
 			o_polyFit.SetCoefficient(vParameters.Get(uiI),uiI);
-		double dSMin = 0.0;
+		o_dSmin = 0.0;
 		for (unsigned int uiI = 0; uiI < uiData_Size; uiI++)
-			dSMin +=  i_vWeights.Get(uiI) * pow(i_vY.Get(uiI) - o_polyFit.Eval(i_vX.Get(uiI)),2.0);
-		dSMin /= (uiData_Size - i_uiDegree - 1);
+			o_dSmin +=  i_vWeights.Get(uiI) * pow(i_vY.Get(uiI) - o_polyFit.Eval(i_vX.Get(uiI)),2.0);
+		o_dSmin /= (uiData_Size - i_uiDegree - 1);
 		for (unsigned int uiI = 0; uiI < uiMatrix_Size; uiI++)
 		{
-			o_cCovariance_Matrix.Scale_Row(uiI,dSMin);
+			o_cCovariance_Matrix.Scale_Row(uiI,o_dSmin);
+		}
+		bSuccess = !std::isnan(o_dSmin); // but is it really?
+	}
+	return bSuccess;
+}
+
+bool PolynomialFit(const xvector_long &i_vX, const xvector_long &i_vY, const xvector_long &i_vWeights, unsigned int i_uiDegree, xpolynomial_long & o_polyFit, xsquare_matrix_long &o_cCovariance_Matrix, long double & o_dSmin)
+{
+    bool bSuccess = false;
+    o_dSmin = -1;
+	if (i_vX.Get_Size() == i_vY.Get_Size() && i_vX.Get_Size() == i_vWeights.Get_Size() && i_uiDegree >= 1 && i_vX.Get_Size() >= (i_uiDegree + 1))
+	{
+		unsigned int uiMatrix_Size = i_uiDegree + 1;
+		unsigned int uiData_Size = i_vX.Get_Size();
+		o_polyFit.Set_Allocated_Memory(i_uiDegree);
+		o_cCovariance_Matrix.Set_Size(uiMatrix_Size);
+		xvector_long	vParameters(uiMatrix_Size);
+		xvector_long	vY(uiMatrix_Size);
+		xvector_long	vWX(uiData_Size);
+		xvector_long	vWY(uiData_Size);
+		xsquare_matrix_long mM;
+		
+		bSuccess = true;
+		
+		for (unsigned int uiI = 0; uiI < uiMatrix_Size; uiI++)
+		{
+			vY.Set(uiI,0.0);
+		}
+		vWX = i_vWeights;
+		vWY = i_vWeights;
+		vWY.Vector_Multiply(i_vY);
+
+
+		if (i_vX.is_nan() || i_vY.is_nan())
+		{
+		    fprintf(stderr,"Polynomical fit failed due to nan in x or y inputs.\n");
+    		bSuccess = false;
+		}
+		for (unsigned int uiI = 0; uiI < uiMatrix_Size && bSuccess; uiI++)
+		{
+			long double	dValWX = 0.0;
+			long double	dValWY = 0.0;
+			for (unsigned int uiJ = 0; uiJ < uiData_Size; uiJ++)
+			{
+				dValWX += vWX.Get(uiJ);
+				dValWY += vWY.Get(uiJ);
+			}
+			vWX.Vector_Multiply(i_vX);
+			vWY.Vector_Multiply(i_vX);
+			vY.Set(uiI,dValWY);
+			if (std::isnan(dValWX) || std::isnan(dValWY))
+			{
+    		    fprintf(stderr,"Polynomical fit failed due to nan in Wx or Wy during matrix construction.\n");
+			    bSuccess = false;
+			}
+			else
+			{
+			    for (unsigned int uiJ = 0; uiJ <= uiI; uiJ++)
+			    {
+				    mM.Set(uiJ,uiI - uiJ,dValWX);
+			    }
+			}
+		}
+		o_cCovariance_Matrix = mM;
+		o_cCovariance_Matrix.Invert_LUD();
+		if (o_cCovariance_Matrix.is_nan())
+		{
+    		o_cCovariance_Matrix = mM;
+    		o_cCovariance_Matrix.Inverse_GJ();
+    		if (o_cCovariance_Matrix.is_nan())
+    		{
+		        fprintf(stderr,"Polynomical fit failed due to nan after matrix inversion.\n");
+		        bSuccess = false;
+		    }
+		}
+        if (bSuccess)
+		{
+		    vParameters = o_cCovariance_Matrix * vY;
+		    for (unsigned int uiI = 0; uiI < i_uiDegree; uiI++)
+			    o_polyFit.SetCoefficient(vParameters.Get(uiI),uiI);
+		    o_dSmin = 0.0;
+		    for (unsigned int uiI = 0; uiI < uiData_Size; uiI++)
+			    o_dSmin +=  i_vWeights.Get(uiI) * std::powl(i_vY.Get(uiI) - o_polyFit.Eval(i_vX.Get(uiI)),2.0);
+		    o_dSmin /= (uiData_Size - i_uiDegree - 1);
+		    for (unsigned int uiI = 0; uiI < uiMatrix_Size; uiI++)
+		    {
+			    o_cCovariance_Matrix.Scale_Row(uiI,o_dSmin);
+		    }
 		}
 	}
+	else
+	{
+		    fprintf(stderr,"Polynomical fit failed due differences in size of X and Y inputs.\n");
+	}
+	return bSuccess;
 }
 
 bool GeneralFit(const xvector &i_cX, const xvector &i_cY,const xvector &i_cW, QFunctionDA Fit_Function, xvector_FNA i_vFit_Function_dA, xvector & io_vFit_Parameters, xsquare_matrix &o_cCovariance_Matrix, double &o_dSmin, unsigned int i_uiMax_Iterations, int i_iConvergence_Criterion, unsigned int *o_lpiIterations)
@@ -242,6 +344,8 @@ bool GeneralFit(const xvector &i_cX, const xvector &i_cY,const xvector &i_cW, QF
 				}
 				if (!bNan_Inf)
 					vY += vDel_Y;
+			    else
+			        printf("nan in vF\n");
 /*				for (unsigned int uiI = 0; uiI < uiI_Max; uiI++)
 				{
 					for (unsigned int uiJ = 0; uiJ <= uiI; uiJ++)
@@ -301,7 +405,12 @@ bool GeneralFit(const xvector &i_cX, const xvector &i_cY,const xvector &i_cW, QF
 						bDone = true;
 					}
 				}
+				else
+			        printf("nan in nM invert\n");
 			}
+			else
+		        printf("nan in mN\n");
+			
 		}
 		if (o_lpiIterations)
 			o_lpiIterations[0] = uiIterations;
@@ -368,6 +477,9 @@ bool GeneralFit(const xvector &i_cX, const xvector &i_cY,const xvector &i_cW, QF
 				o_dSmin = dS;
 			}
 		}
+		if (uiIterations >= i_uiMax_Iterations)
+	        printf("convergence failed due to iteration limit\n");
+		
 		if (o_lpvEstimated_Fit_Parameters)
 			o_lpvEstimated_Fit_Parameters[0] = vA;
 //		fclose(fileOut);
@@ -377,6 +489,219 @@ bool GeneralFit(const xvector &i_cX, const xvector &i_cY,const xvector &i_cW, QF
 }
 
 
+bool GeneralFit(const xvector_long &i_cX, const xvector_long &i_cY,const xvector_long &i_cW, QFunctionVAL Fit_Function, xvector_long & io_vFit_Parameters, xsquare_matrix_long &o_cCovariance_Matrix, long double &o_dSmin, void * io_lpvData, unsigned int i_uiMax_Iterations, int i_iConvergence_Criterion, unsigned int *o_lpiIterations, xvector_long * o_lpvEstimated_Fit_Parameters)
+{
+	bool			bDone = false;
+	if (i_cX.Get_Size() == i_cY.Get_Size() && i_cX.Get_Size() == i_cW.Get_Size())
+	{
+		xsquare_matrix_long	mN;
+		xsquare_matrix_long	mDel_N;
+		xvector_long			vY;
+		xvector_long			vDel_Y;
+		xvector_long			vDelta_A;
+		xvector_long			vA = io_vFit_Parameters;
+		xvector_long			vF;
+		unsigned int	uiI_Max = io_vFit_Parameters.Get_Size();
+		unsigned int	uiK_Max = i_cX.Get_Size();
+		unsigned int	uiIterations = 0;
+		int iDelta_Max = 0;
+		int iE_A;
+		int iE_dA;
+		int iE_oA;
+		bool			bNan_Inf = false;
+
+		mN.Set_Size(uiI_Max);
+		mDel_N.Set_Size(uiI_Max);
+		vY.Set_Size(uiI_Max);
+		vDel_Y.Set_Size(uiI_Max);
+		vDelta_A.Set_Size(uiI_Max);
+
+		for (unsigned int uiI = 0; uiI < uiI_Max; uiI++)
+			vDelta_A.Set(uiI,0.0);
+//		FILE * fileOut = fopen("testfile.csv","wt");
+		while (!bDone && !bNan_Inf && uiIterations < i_uiMax_Iterations)
+		{
+			uiIterations++;
+			vA += vDelta_A;
+//			printf("A\n");
+//			vA.Print();
+//			printf("%i %i %lu %lu %lu	\n",uiK_Max,uiI_Max,mN.size(),vY.size(),vA.size());
+//			fflush(stdout);
+			mN.Zero();
+//			printf("N.zero\n");
+//			fflush(stdout);
+			vY.Zero();
+//			printf("Y.zero\n");
+//			fflush(stdout);
+			for (unsigned int uiK = 0; uiK < uiK_Max && !bNan_Inf; uiK++)
+			{
+//				printf("F(%i)\n",uiK);
+//				fflush(stdout);
+				vF = Fit_Function(i_cX.Get(uiK),vA,io_lpvData);
+				bNan_Inf |= vF.is_nan() || vF.is_inf();
+//				if (uiIterations == 1)
+//				{
+//					fprintf(fileOut,"%.17e, %.17e, %.17e\n",i_cX.Get(uiK),i_cY.Get(uiK),vF.Get(0));
+//				}
+//				vF.Print();
+//				fflush(stdout);
+				for (unsigned int uiI = 0; uiI < uiI_Max && !bNan_Inf; uiI++)
+				{
+					for (unsigned int uiJ = 0; uiJ <= uiI && !bNan_Inf; uiJ++)
+					{
+						mDel_N.Set(uiI,uiJ,i_cW.Get(uiK) * vF.Get(uiI + 1) * vF.Get(uiJ + 1));
+						mDel_N.Set(uiJ,uiI,i_cW.Get(uiK) * vF.Get(uiI + 1) * vF.Get(uiJ + 1));
+						bNan_Inf |= mDel_N.is_nan() || mDel_N.is_inf();
+					}
+					if (!bNan_Inf)
+						vDel_Y.Set(uiI,i_cW.Get(uiK) * (i_cY.Get(uiK) - vF.Get(0)) * vF.Get(uiI + 1));
+					bNan_Inf |= vDel_Y.is_nan() || vDel_Y.is_inf();
+				}
+				if (!bNan_Inf)
+					vY += vDel_Y;
+			    else
+			        printf("nan in vF\n");
+/*				for (unsigned int uiI = 0; uiI < uiI_Max; uiI++)
+				{
+					for (unsigned int uiJ = 0; uiJ <= uiI; uiJ++)
+					{
+						printf("%.2f ",mDel_N.Get(uiI,uiJ));
+					}
+					printf("\n");
+				}*/
+//				printf("N\n");
+				if (!bNan_Inf)
+					mN += mDel_N;
+//				printf("N done\n");
+//				fflush(stdout);
+			}
+//			for (unsigned int uiI = 0; uiI < uiI_Max; uiI++)
+//			{
+//				for (unsigned int uiJ = 0; uiJ <= uiI; uiJ++)
+//				{
+//					printf("%.2e ",mN.Get(uiI,uiJ));
+//				}
+//				printf("\n");
+//			}
+//			printf("LUD\n");
+//			fflush(stdout);
+			bNan_Inf |= mN.is_nan() || mN.is_inf();
+			if (!bNan_Inf)
+			{
+				mN.Invert_LUD();
+//				printf("LUD done\n");
+				bNan_Inf = mN.is_nan() || mN.is_inf();
+				if (!bNan_Inf)
+				{
+					vDelta_A = mN * vY;
+					bNan_Inf = vDelta_A.is_nan() || vDelta_A.is_inf();
+//					printf("del a\n");
+//					vDelta_A.Print();
+					iDelta_Max = -40;
+					for (unsigned int uiI = 0; uiI < uiI_Max && !bNan_Inf; uiI++)
+					{
+						long double	dAi = vA.Get(uiI);
+						long double	dDeltaAi = vDelta_A.Get(uiI);
+						long double dNi = mN.Get(uiI,uiI);
+						long double	doAi = DBL_MAX;
+						if (dNi > 0.0 && !std::isnan(dNi) && !std::isinf(dNi))
+							doAi = sqrt(dNi);
+						frexp(dAi,&iE_A);
+						frexp(dDeltaAi,&iE_dA);
+						frexp(doAi,&iE_oA);
+						if ((iE_dA - iE_A) > iDelta_Max)
+							iDelta_Max = iE_dA - iE_A;
+						if ((iE_dA - iE_oA) > iDelta_Max)
+							iDelta_Max = (iE_dA - iE_oA);
+					}
+//					printf("conv test done\n");
+					if (!bNan_Inf && iDelta_Max < i_iConvergence_Criterion)
+					{
+						bDone = true;
+					}
+				}
+				else
+			        printf("nan in nM invert\n");
+			}
+			else
+		        printf("nan in mN\n");
+			
+		}
+		if (o_lpiIterations)
+			o_lpiIterations[0] = uiIterations;
+		if (bDone)
+		{
+			bDone = false;
+			xvector_long vAsave = vA;
+			long double dS;
+			vA += vDelta_A; // update A
+			unsigned int uiCount = 0;
+			while (!bDone && uiCount < 2)
+			{
+				mN.Zero();
+				vY.Zero();
+				dS = 0.0;
+				for (unsigned int uiK = 0; uiK < uiK_Max && !bNan_Inf; uiK++)
+				{
+	//				printf("F(k) %i\n",uiK);
+					vF = Fit_Function(i_cX.Get(uiK),vA,io_lpvData);
+					bNan_Inf |= vF.is_nan() || vF.is_inf();
+	//				if (uiIterations == 1)
+	//				{
+	//					fprintf(fileOut,"%.17e, %.17e, %.17e\n",i_cX.Get(uiK),i_cY.Get(uiK),vF.Get(0));
+	//				}
+	//				vF.Print();
+	//				fflush(stdout);
+					for (unsigned int uiI = 0; uiI < uiI_Max && !bNan_Inf; uiI++)
+					{
+						for (unsigned int uiJ = 0; uiJ <= uiI && !bNan_Inf; uiJ++)
+						{
+							mDel_N.Set(uiI,uiJ,i_cW.Get(uiK) * vF.Get(uiI + 1) * vF.Get(uiJ + 1));
+							mDel_N.Set(uiJ,uiI,i_cW.Get(uiK) * vF.Get(uiI + 1) * vF.Get(uiJ + 1));
+							bNan_Inf |= mDel_N.is_nan() || mDel_N.is_inf();
+						}
+						if (!bNan_Inf)
+							vDel_Y.Set(uiI,i_cW.Get(uiK) * (i_cY.Get(uiK) - vF.Get(0)) * vF.Get(uiI + 1));
+						bNan_Inf |= vDel_Y.is_nan() || vDel_Y.is_inf();
+					}
+					if (!bNan_Inf)
+					{
+						vY += vDel_Y;
+						mN += mDel_N;
+
+						dS += i_cW.Get(uiK) * pow(i_cY.Get(uiK) - vF.Get(0),2.0);
+					}
+				}
+	//			printf("Inverrt LUD\n");
+				if (!bNan_Inf)
+				{
+					mN.Invert_LUD();
+					bNan_Inf = mN.is_nan() || mN.is_inf();
+				}
+				if (!bNan_Inf)
+					bDone = true;
+				else
+					vA = vAsave;
+				uiCount++;
+			}
+			if (bDone)
+			{
+				io_vFit_Parameters = vA;
+				o_cCovariance_Matrix = mN;
+				o_cCovariance_Matrix *= dS / (uiK_Max - uiI_Max - 1.0);
+				o_dSmin = dS;
+			}
+		}
+		if (uiIterations >= i_uiMax_Iterations)
+	        printf("convergence failed due to iteration limit\n");
+		
+		if (o_lpvEstimated_Fit_Parameters)
+			o_lpvEstimated_Fit_Parameters[0] = vA;
+//		fclose(fileOut);
+	}
+//	printf("--------------------------------------------------------------------\n");
+	return bDone;
+}
 double	UsePolynomialFit(const double &i_dX, const xpolynomial & o_polyFit, const xsquare_matrix &o_cCovariance_Matrix, double &o_dError)
 {
 	double	dY = o_polyFit.Eval(i_dX);
