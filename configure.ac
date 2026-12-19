@@ -1,12 +1,13 @@
 # Release version
 m4_define([package_version_major], [1])
-m4_define([package_version_minor], [9])
-m4_define([package_version_micro], [2])
+m4_define([package_version_minor], [10])
+m4_define([package_version_micro], [0])
 
 # API version
 m4_define([api_version], [package_version_major])
 
 AC_PREREQ([2.69])
+LT_PREREQ([2.4.6]) # not sure if this version is really needed
 AC_INIT([xlibs],
         [package_version_major.package_version_minor.package_version_micro],
         [astrobit2@yahoo.com],
