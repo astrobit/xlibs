@@ -229,6 +229,7 @@ char *	xGetLastWordInString(const char * i_lpszString);
 const char * xParse_Command_Line_Data_Ptr(int iArgC,const char * lpszArgV[],const char * i_lpszOption);
 bool xParse_Command_Line_Exists(int iArgC,const char * lpszArgV[],const char * i_lpszOption);
 double xParse_Command_Line_Dbl(int iArgC,const char * lpszArgV[],const char * i_lpszOption, const double &dDefault_Value = -1.0e300);
+bool xParse_Command_Line_Bool(int iArgC,const char * lpszArgV[],const char * i_lpszOption, const bool &bDefault_Value = false);
 bool xParse_Command_Line_Bool(int iArgC,const char * lpszArgV[],const char * i_lpszOption, const double &bDefault_Value = false);
 unsigned int xParse_Command_Line_UInt(int iArgC,const char * lpszArgV[],const char * i_lpszOption, unsigned int i_uiDefault_Value = -1);
 int xParse_Command_Line_Int(int iArgC,const char * lpszArgV[],const char * i_lpszOption, int i_uiDefault_Value = -1);

@@ -1012,7 +1012,13 @@ double xParse_Command_Line_Dbl(int iArgC,const char * lpszArgV[],const char * i_
 	return dRet;
 }
 
+// accidentally made the default a double instead of a bool; keep this variant for compatabilty, but just call the correct one
 bool xParse_Command_Line_Bool(int iArgC,const char * lpszArgV[],const char * i_lpszOption, const double &bDefault_Value)
+{
+    return xParse_Command_Line_Bool(iArgC,lpszArgV,i_lpszOption, bDefault_Value != 0.0);
+}
+
+bool xParse_Command_Line_Bool(int iArgC,const char * lpszArgV[],const char * i_lpszOption, const bool &bDefault_Value)
 { // if the command line option is say "data", this is what input option should be
 // e.g. command data = 10
 // if option is -data, (e.g. command -data 10) then pass "-data" as option input
