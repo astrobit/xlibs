@@ -141,7 +141,7 @@ bool PolynomialFit(const xvector_long &i_vX, const xvector_long &i_vY, const xve
 			    o_polyFit.SetCoefficient(vParameters.Get(uiI),uiI);
 		    o_dSmin = 0.0;
 		    for (unsigned int uiI = 0; uiI < uiData_Size; uiI++)
-			    o_dSmin +=  i_vWeights.Get(uiI) * std::powl(i_vY.Get(uiI) - o_polyFit.Eval(i_vX.Get(uiI)),2.0);
+			    o_dSmin +=  i_vWeights.Get(uiI) * std::pow(i_vY.Get(uiI) - o_polyFit.Eval(i_vX.Get(uiI)),2.0);
 		    o_dSmin /= (uiData_Size - i_uiDegree - 1);
 		    for (unsigned int uiI = 0; uiI < uiMatrix_Size; uiI++)
 		    {
